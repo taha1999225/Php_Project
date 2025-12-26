@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Testing Interface</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            border-bottom: 2px solid #1abc9c;
+            padding-bottom: 10px;
+        }
+        .test-section {
+            margin: 30px 0;
+            padding: 20px;
+            background: #ecf0f1;
+            border-radius: 5px;
+        }
+        button {
+            background: #1abc9c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #16a085;
+        }
+        .response {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 10px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .success {
+            color: #27ae60;
+        }
+        .error {
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>API Testing Interface</h1>
+        <p>Test the Smart Appointment Booking System APIs with JWT authentication</p>
+        
+        <div class="test-section">
+            <h2>1. Authentication API - Login</h2>
+            <input type="email" id="login-email" placeholder="Email" value="admin@example.com">
+            <input type="password" id="login-password" placeholder="Password" value="password">
+            <button onclick="testLogin()">Test Login</button>
+            <button onclick="testOAuthLogin()">Test OAuth Login</button>
+            <div id="login-response" class="response"></div>
+        </div>
+        
+        <div class="test-section">
+            <h2>2. Get Appointments (JWT Required)</h2>
+            <input type="text" id="jwt-token" placeholder="JWT Token (obtained from login)">
+            <button onclick="testGetAppointments()">Get Appointments</button>
+            <div id="appointments-response" class="response"></div>
+        </div>
+        
+        <div class="test-section">
+            <h2>3. Create Appointment (JWT Required)</h2>
+            <input type="date" id="apt-date" placeholder="Appointment Date">
+            <textarea id="apt-reason" placeholder="Reason for appointment"></textarea>
+            <button onclick="testCreateAppointment()">Create Appointment</button>
+            <div id="create-response" class="response"></div>
+        </div>
+        
+        <div class="test-section">
+            <h2>4. Update Appointment Status (Admin Only)</h2>
+            <input type="number" id="update-apt-id" placeholder="Appointment ID">
+            <select id="update-status">
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+            </select>
+            <button onclick="testUpdateStatus()">Update Status</button>
+            <div id="update-response" class="response"></div>
+        </div>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://localhost/appointment-system/api';
+        
+        async function testLogin() {
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            
+            try {
+                const response = await fetch(`${BASE_URL}/auth_api.php`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({email, password})
+                });
+                
+                const data = await response.json();
+                document.getElementById('login-response').innerHTML = JSON.stringify(data, null, 2);
+                
+                if (data.success && data.token) {
+                    document.getElementById('jwt-token').value = data.token;
+                }
+            } catch (error) {
+                document.getElementById('login-response').innerHTML = 'Error: ' + error.message;
+            }
+        }
+        
+        async function testOAuthLogin() {
+            const oauthData = {
+                oauth_provider: 'google',
+                email: 'oauth.user@gmail.com',
+                name: 'OAuth Test User',
+                oauth_id: 'google_' + Date.now(),
+                oauth_token: 'mock_token_' + Math.random().toString(36).substring(7)
+            };
+            
+            try {
+                const response = await fetch(`${BASE_URL}/auth_api.php`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(oauthData)
+                });
+                
+                const data = await response.json();
+                document.getElementById('login-response').innerHTML = JSON.stringify(data, null, 2);
+                
+                if (data.success && data.token) {
+                    document.getElementById('jwt-token').value = data.token;
+                }
+            } catch (error) {
+                document.getElementById('login-response').innerHTML = 'Error: ' + error.message;
+            }
+        }
+        
+        async function testGetAppointments() {
+            const token = document.getElementById('jwt-token').value;
+            
+            if (!token) {
+                alert('Please login first to get JWT token');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${BASE_URL}/appointment_api.php`, {
+                    method: 'GET',
+                    headers: {'Authorization': `Bearer ${token}`}
+                });
+                
+                const data = await response.json();
+                document.getElementById('appointments-response').innerHTML = JSON.stringify(data, null, 2);
+            } catch (error) {
+                document.getElementById('appointments-response').innerHTML = 'Error: ' + error.message;
+            }
+        }
+        
+        async function testCreateAppointment() {
+            const token = document.getElementById('jwt-token').value;
+            const date = document.getElementById('apt-date').value;
+            const reason = document.getElementById('apt-reason').value;
+            
+            if (!token) {
+                alert('Please login first to get JWT token');
+                return;
+            }
+            
+            if (!date || !reason) {
+                alert('Please fill in date and reason');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${BASE_URL}/appointment_api.php`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        appointment_date: date,
+                        reason: reason
+                    })
+                });
+                
+                const data = await response.json();
+                document.getElementById('create-response').innerHTML = JSON.stringify(data, null, 2);
+            } catch (error) {
+                document.getElementById('create-response').innerHTML = 'Error: ' + error.message;
+            }
+        }
+        
+        async function testUpdateStatus() {
+            const token = document.getElementById('jwt-token').value;
+            const aptId = document.getElementById('update-apt-id').value;
+            const status = document.getElementById('update-status').value;
+            
+            if (!token) {
+                alert('Please login first to get JWT token');
+                return;
+            }
+            
+            if (!aptId) {
+                alert('Please enter appointment ID');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${BASE_URL}/appointment_api.php`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        appointment_id: parseInt(aptId),
+                        status: status
+                    })
+                });
+                
+                const data = await response.json();
+                document.getElementById('update-response').innerHTML = JSON.stringify(data, null, 2);
+            } catch (error) {
+                document.getElementById('update-response').innerHTML = 'Error: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html>
